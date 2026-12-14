@@ -1,0 +1,36 @@
+# Diskmap for Windows · preview
+
+This is an early Windows 11 x64 source build. The desktop app and MCP helper cross-compile on macOS. Their Windows behavior still needs hands-on testing. Use disposable files for all cleanup tests. No VM is required.
+
+## Build and launch
+
+1. Install the [.NET 10 SDK for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0). Git for Windows in its default Program Files location is optional for Git checks.
+2. [Download the public source ZIP](https://github.com/Darrrrl/diskmap-public/archive/refs/heads/main.zip) and extract it. Open the **Windows** folder in Terminal with PowerShell.
+3. Run the following command after reviewing the script. It runs fixtures, builds the desktop app and helper, then prints the path to Diskmap.exe.
+
+```powershell
+.\build.ps1
+```
+
+If local script policy prevents launching the script, run these commands directly in that same folder.
+
+```powershell
+dotnet run --project Tests -c Release
+dotnet publish Desktop -c Release -r win-x64 --self-contained true -p:DebugType=None -o build/app
+dotnet publish Mcp -c Release -r win-x64 --self-contained true -p:DebugType=None -o build/app/helper
+.\build\app\Diskmap.exe
+```
+
+Keep the entire output folder together. The script also makes a portable ZIP in `Windows/build`. Extract before running. For updates, close the app and build the new version into a fresh folder. To uninstall, close it and remove the extracted app and build folders. No admin privileges, service or installer are required.
+
+## First test
+
+Create a disposable test folder in your user profile. Put a small file called `package.json` in it and a few nonempty test files inside a `node_modules` subfolder. Keep a second, unrelated folder next to it.
+
+- Choose the test folder. Compare logical and allocated sizes, hover details, folder clicks, breadcrumbs, filtering, and cancellation. Check Skipped for access errors. Junctions, symlinks, offline files and cloud placeholders should be skipped.
+- Review should show the dependency folder. Check the full path and total. Close the review first and verify nothing moved. Only test recycling with disposable data and an enabled Recycle Bin. If you see any permanent deletion prompt, cancel and report it. Check the Recycle Bin, Undo, and unrelated files. Recreate a same-name folder before Undo and verify it refuses to overwrite it.
+- Try scanning another drive, a long path, a locked file and a folder with a junction. Verify unavailable recycling fails safely. Record scan time and memory on a large synthetic tree. The automated million-file check uses an in-memory tree.
+- Old projects use 90 days since last change. Git warnings rely on local refs. App support is review-only and uses unique display names from uninstall records. Ambiguous names are omitted. No uninstall commands run.
+- AI review previews the bounded JSON. For MCP, use the displayed local stdio configuration with a resource-aware client. Read `diskmap://review/summary` and test revocation after closing the dialog. Saved copies can persist.
+
+[Report a problem](https://github.com/Darrrrl/diskmap-public/issues/new?template=bug.yml). Issues are public. Remove personal paths, account names, tokens, private project names and file contents before posting.

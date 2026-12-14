@@ -1,0 +1,28 @@
+name: Diskmap bug
+description: Report a crash, incorrect size, or unexpected behavior
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "This report is public. Redact personal paths, names and tokens. Never attach a private scan or an MCP configuration. For cleanup problems, stop testing on real data."
+  - type: input
+    id: version
+    attributes:
+      label: OS, processor and Diskmap version or commit
+      placeholder: Windows 11 x64, source ZIP downloaded on …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce using disposable files
+      description: Include the drive type and whether cloud sync or links were involved, if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Include any redacted error message, whether Undo worked, and whether unrelated files changed.
+    validations:
+      required: true

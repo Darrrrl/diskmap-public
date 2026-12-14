@@ -1,6 +1,10 @@
 # Diskmap
 
-A fast visual map of what fills your Mac, with safe cleanup.
+A visual map of disk usage, with cleanup review and optional local AI sharing.
+
+**Windows testers** · [Build and test the Windows 11 x64 preview](Windows/README.md) · [Report a bug](https://github.com/Darrrrl/diskmap-public/issues/new?template=bug.yml)
+
+**Mac users** · Follow the macOS build steps below. The Windows preview has a separate interface and test checklist.
 
 ## macOS 1.0
 
@@ -8,7 +12,7 @@ Requires macOS 27 or later on Apple Silicon. Build locally with Xcode and Swift 
 
 ![Example disk map built from synthetic files](Tests/DiskmapTests/Snapshots/treemap-dark.png)
 
-## Build from source
+### Build from source
 
 ```sh
 ./check.sh                # build and run all tests

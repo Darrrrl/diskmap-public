@@ -4,3 +4,6 @@ build/
 DerivedData/
 xcuserdata/
 dist/
+
+Windows/**/bin/
+Windows/**/obj/
