@@ -4,7 +4,7 @@ A fast visual map of what fills your Mac, with safe cleanup.
 
 ## macOS 1.0
 
-Requires macOS 27 or later on Apple Silicon. Download the [macOS release](https://github.com/Darrrrl/diskmap-public/releases/tag/v1.0.0), unzip it and move Diskmap to Applications. This personal build is ad hoc signed and has not been notarized. If Gatekeeper blocks it, build locally with Xcode and Swift 6.4.
+Requires macOS 27 or later on Apple Silicon. Build locally with Xcode and Swift 6.4 using the commands below. The resulting app is ad hoc signed. Move it from build to Applications if you want to keep it installed.
 
 ![Example disk map built from synthetic files](Tests/DiskmapTests/Snapshots/treemap-dark.png)
 
