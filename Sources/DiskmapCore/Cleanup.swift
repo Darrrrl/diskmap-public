@@ -6,6 +6,9 @@ struct Protection: Sendable {
     static let current = Protection(home: FileManager.default.homeDirectoryForCurrentUser.path)
 
     func reason(for path: String, application: Bool = false) -> String? {
+        if application, path.hasPrefix("/Applications/") || path.hasPrefix("/System/Volumes/Data/Applications/") {
+            return "In /Applications · uninstall it in Finder"
+        }
         guard path.hasPrefix(home + "/"), !path.utf8.contains(0),
               !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }) else {
             return "Outside your home folder or invalid path"

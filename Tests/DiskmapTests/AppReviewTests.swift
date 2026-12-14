@@ -3,8 +3,8 @@ import Testing
 @testable import DiskmapCore
 
 @Suite struct AppReviewTests {
-    private func app(_ name: String, _ id: String, in fx: Fixture) throws {
-        let path = try fx.file("Applications/" + name + ".app/Contents/Info.plist", bytes: 1)
+    private func app(_ name: String, _ id: String, in fx: Fixture, folder: String = "Applications") throws {
+        let path = try fx.file(folder + "/" + name + ".app/Contents/Info.plist", bytes: 1)
         try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id],
                                            format: .binary, options: 0).write(to: URL(fileURLWithPath: path))
     }
@@ -35,6 +35,26 @@ import Testing
         #expect(apps.first { $0.bundleID == "org.demo.edit.pro" }?.support.map { $0.node.name } == ["org.demo.edit.pro"])
         #expect(apps.filter { $0.bundleID == "org.demo.shared" }.allSatisfy { $0.support.isEmpty })
         #expect(AppReview.find(in: result.root.child(named: "Applications")!, protection: protection).allSatisfy { $0.support.isEmpty })
+    }
+
+    @Test func sharedApplicationsAreReviewOnly() throws {
+        let fx = try Fixture()
+        try app("Edit", "org.demo.edit", in: fx)
+        try app("Tool", "org.demo.tool", in: fx, folder: "Shared")
+        try app("Safari", "com.apple.Safari", in: fx, folder: "Shared")
+        try app("Edit", "org.demo.edit", in: fx, folder: "Shared")
+        try fx.file("Library/Application Support/org.demo.tool/data", bytes: 4)
+        try fx.file("Library/Preferences/org.demo.edit.plist", bytes: 4)
+        let result = try fx.scan()
+        let protection = Protection(home: fx.root)
+        let apps = AppReview.find(in: result.root, protection: protection, shared: result.root.at("Shared"))
+        let tool = try #require(apps.first { $0.bundleID == "org.demo.tool" })
+        #expect(tool.app.protectedReason != nil)
+        #expect(tool.support.map(\.node.name) == ["org.demo.tool"])
+        #expect(tool.support.allSatisfy { $0.protectedReason == nil })
+        #expect(!apps.contains { $0.bundleID.hasPrefix("com.apple.") })
+        #expect(apps.filter { $0.bundleID == "org.demo.edit" }.allSatisfy { $0.support.isEmpty })
+        #expect(protection.reason(for: "/Applications/Tool.app", application: true) == "In /Applications · uninstall it in Finder")
     }
 
     @Test func applicationAndSupportRoundTrip() async throws {

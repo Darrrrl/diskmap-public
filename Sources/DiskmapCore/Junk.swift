@@ -89,6 +89,17 @@ public enum Junk {
             node.kind == .file && node.name == "Docker.raw"
                 && node.isUnder(["Library", "Containers", "com.docker.docker", "Data", "vms", nil, "data"])
         },
+        JunkRule(id: "ai-models", title: "AI models",
+                 explanation: "Downloaded AI model files. Public models can be downloaded again, but they are large, and models you trained or converted yourself may exist only here. Remove models you no longer use in the app that downloaded them (ollama rm, LM Studio) when you can. Not selected for you.",
+                 allowsBulkSelection: false) { node in
+            if node.kind == .file {
+                return node.size >= 104_857_600 && [".gguf", ".safetensors", ".ckpt"].contains { node.name.lowercased().hasSuffix($0) }
+            }
+            return node.kind == .directory && (
+                (node.name.hasPrefix("models--") && node.isUnder([".cache", "huggingface", "hub"]))
+                || node.isUnder([".lmstudio", "models", nil]) || node.isUnder([".cache", "lm-studio", "models", nil])
+                || (node.name == "models" && node.isUnder([".ollama"])))
+        },
     ]
 
     /// Junk anywhere inside `root`, grouped by rule, biggest group first. Nothing inside a match is looked at again.

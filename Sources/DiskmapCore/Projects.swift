@@ -26,7 +26,8 @@ public struct OldProject: Sendable, Identifiable {
         "pom.xml", "build.gradle", "build.gradle.kts", "CMakeLists.txt", "Gemfile"
     ]
     private static let ignored: Set<String> = [
-        ".git", ".Trash", "node_modules", ".build", "target", "DerivedData", ".venv", "Pods", "vendor"
+        ".git", ".Trash", "node_modules", ".build", "target", "DerivedData", ".venv", "Pods", "vendor",
+        "site-packages", "dist-packages"
     ]
 
     public static func find(in root: Node, now: Date = .now) -> [OldProject] {
@@ -36,6 +37,8 @@ public struct OldProject: Sendable, Identifiable {
         while let folder = stack.popLast(), !Task.isCancelled {
             let name = (folder.name as NSString).lastPathComponent
             guard Scanner.shouldEnter(folder), !ignored.contains(name), !name.lowercased().hasSuffix(".app") else { continue }
+            // Tool-managed folders below the scan root; the root itself is always searched.
+            if folder !== root, name.hasPrefix(".") || (name == "mod" && folder.parentName == "pkg") { continue }
             let git = folder.child(named: ".git")
             let project = git != nil || folder.children.contains {
                 ($0.kind == .file && manifests.contains($0.name)) ||
@@ -48,7 +51,9 @@ public struct OldProject: Sendable, Identifiable {
                 // A workspace is one project, even when it contains multiple manifests.
                 continue
             }
-            stack += folder.children.filter { $0.kind == .directory }
+            // Of ~/Library only iCloud Drive holds the user's own projects.
+            let inLibrary = name == "Library" && folder.isUnder(["Users", nil])
+            stack += folder.children.filter { $0.kind == .directory && (!inLibrary || $0.name == "Mobile Documents") }
         }
         return results.sorted { $0.node.size > $1.node.size }
     }

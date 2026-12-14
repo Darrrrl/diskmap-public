@@ -26,7 +26,7 @@ Choose a folder inside your home directory and open **Cleanup** after scanning. 
 
 **Old Projects** lists recognized workspaces unchanged for at least 90 days. Use Show in Map to inspect them. Git status uses locally known remote branches and never fetches. Check ignored files, nested repositories, submodules and backups separately.
 
-**Apps & Support** works best with a home-folder scan. It lists direct apps in ~/Applications with a readable bundle ID and matches support data found in the same scan under ~/Library. Files in /Applications and shared group containers stay outside this flow. Quit the app, review each match and select each item individually. App data can include irreplaceable documents.
+**Apps & Support** works best with a home-folder scan. It lists direct apps in ~/Applications and /Applications (Apple's own apps excluded) with a readable bundle ID and matches support data found in the same scan under ~/Library. Apps in /Applications are for review only: uninstall them in Finder. Their ~/Library files can still be selected one at a time. Shared group containers stay outside this flow. Quit the app, review each match and select each item individually. App data can include irreplaceable documents.
 
 ## AI review
 

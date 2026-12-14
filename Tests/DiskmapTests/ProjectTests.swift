@@ -45,4 +45,25 @@ import Testing
         try git("config", "filter.demo.clean", "false")
         #expect(try state() == .unknown)
     }
+
+    @Test func toolStoresAreNotProjects() {
+        let tree = Tree("/Users/demo")
+        tree.file(".cargo/registry/src/index/serde-1.0.0/Cargo.toml", 1)
+        tree.file(".rustup/toolchains/stable/lib/rustlib/src/rust/library/core/Cargo.toml", 1)
+        tree.file(".vscode/extensions/ms-python.python-2026.1.0/package.json", 1)
+        tree.file("miniconda3/lib/python3.13/site-packages/pandas/pyproject.toml", 1)
+        tree.file("go/pkg/mod/github.com/demo/lib@v1.0.0/go.mod", 1)
+        tree.file("Library/Application Support/Editor/plugin/package.json", 1)
+        tree.file("Library/Mobile Documents/com~apple~CloudDocs/cloud-app/Package.swift", 1)
+        tree.file("code/app/Cargo.toml", 1)
+        let found = OldProject.find(in: tree.done(), now: Date(timeIntervalSince1970: 90 * 86400))
+        #expect(Set(found.map(\.node.name)) == ["cloud-app", "app"])
+    }
+
+    @Test func hiddenScanRootIsStillSearched() {
+        let tree = Tree("/Users/demo/.config")
+        tree.file("nvim/Package.swift", 1)
+        let found = OldProject.find(in: tree.done(), now: Date(timeIntervalSince1970: 90 * 86400))
+        #expect(found.map(\.node.name) == ["nvim"])
+    }
 }

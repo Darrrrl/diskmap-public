@@ -41,10 +41,13 @@ struct ScanIssues: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Skipped items (\(errors.count))").font(.title2.bold())
+            ForEach(ScanError.byCause(errors), id: \.cause) { group in
+                Text("\(group.paths.count) · \(group.cause)").font(.callout)
+            }
             List(errors.indices, id: \.self) { i in
                 VStack(alignment: .leading) {
                     Text(errors[i].path).textSelection(.enabled)
-                    Text(NSError(domain: NSPOSIXErrorDomain, code: Int(errors[i].code)).localizedDescription)
+                    Text(errors[i].cause)
                         .foregroundStyle(.secondary)
                 }
             }

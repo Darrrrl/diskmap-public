@@ -29,6 +29,25 @@ public struct ScanError: Sendable, Equatable {
     public let code: Int32
 }
 
+extension ScanError {
+    public var cause: String {
+        switch code {
+        case EPERM: "Blocked by macOS privacy protection (Full Disk Access)"
+        case EACCES: "No permission to read"
+        case ENAMETOOLONG: "Path longer than 1024 bytes"
+        case ENOENT: "Removed during the scan"
+        default: String(cString: strerror(code))
+        }
+    }
+
+    /// Largest group first, then A-Z by cause. Paths keep their input order.
+    public static func byCause(_ errors: [ScanError]) -> [(cause: String, paths: [String])] {
+        Dictionary(grouping: errors, by: \.cause)
+            .map { (cause: $0.key, paths: $0.value.map(\.path)) }
+            .sorted { $0.paths.count != $1.paths.count ? $0.paths.count > $1.paths.count : $0.cause < $1.cause }
+    }
+}
+
 public struct ScanResult: Sendable {
     public let root: Node
     public let errors: [ScanError]

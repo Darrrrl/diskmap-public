@@ -85,6 +85,20 @@ import Testing
         shared = nil
         #expect(try call("resources/read")["error"] != nil)
     }
+
+    @Test func passThroughFoldersCollapse() throws {
+        let tree = Tree("/Users/demo")
+        tree.file("Library/Containers/Wine/Data/Bottles/game/a.bin", 50)
+        tree.file("Library/Containers/Wine/Data/Bottles/game/b.bin", 50)
+        tree.file("Library/Containers/Wine/note.txt", 1)
+        tree.file("docs/big/report.pdf", 60)
+        tree.file("docs/small.txt", 30)
+        let scan = ScanResult(root: tree.done(), errors: [], fileCount: 5)
+        let data = try ReviewExport.render(scan, home: "/Users/demo", capacity: nil, available: nil, now: .now)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let paths = (json["largestFolders"] as? [[String: Any]])?.compactMap { $0["path"] as? String }
+        #expect(paths == ["~/Library/Containers/Wine/Data/Bottles/game", "~/docs", "~/docs/big"])
+    }
 }
 
 extension ReviewTests {
@@ -131,5 +145,36 @@ extension ReviewTests {
         share.revoke()
         let revoked = try await readResource()
         #expect(revoked == nil)
+    }
+}
+
+struct ScanErrorCauseTests {
+    @Test func errorsGroupedByCause() throws {
+        let tree = Tree("/Users/demo")
+        tree.file("a", 1)
+        let errors = [ScanError(path: "/Users/demo/Library/Mail", code: EPERM),
+                      ScanError(path: "/Users/demo/Library/Safari", code: EPERM),
+                      ScanError(path: "/Users/demo/locked", code: EACCES)]
+        let data = try ReviewExport.render(ScanResult(root: tree.done(), errors: errors, fileCount: 1),
+                                           home: "/Users/demo", capacity: nil, available: nil, now: .now)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let causes = try #require(json["scanErrorCauses"] as? [[String: Any]])
+        #expect(causes.map { $0["cause"] as? String } == ["Blocked by macOS privacy protection (Full Disk Access)", "No permission to read"])
+        #expect(causes.map { $0["count"] as? Int } == [2, 1])
+        #expect(causes.first?["examples"] as? [String] == ["~/Library/Mail", "~/Library/Safari"])
+    }
+
+    @Test func manyErrorsStayUnderCap() throws {
+        let tree = Tree("/Users/demo")
+        tree.file("a", 1)
+        let long = String(repeating: "x", count: 200)
+        // 200 distinct causes x 3 long examples is over the cap at limit 20, so the shrink loop must run.
+        let errors = (0..<2_000).map { ScanError(path: "/Users/demo/\(long)/\($0)", code: Int32(1 + $0 % 200)) }
+        let data = try ReviewExport.render(ScanResult(root: tree.done(), errors: errors, fileCount: 1),
+                                           home: "/Users/demo", capacity: nil, available: nil, now: .now)
+        #expect(data.count <= ReviewExport.byteLimit)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect((json["scanErrorCauses"] as? [[String: Any]])?.count == 200)
+        #expect(try #require(json["sampleLimit"] as? Int) < 20)
     }
 }

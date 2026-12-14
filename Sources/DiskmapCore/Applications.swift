@@ -7,11 +7,17 @@ public struct AppReview: Sendable, Identifiable {
     public let support: [JunkItem]
     public var id: ObjectIdentifier { app.id }
 
-    public static func find(in root: Node) -> [AppReview] {
-        find(in: root, protection: .current)
+    public static func find(in root: Node, shared: Node? = nil) -> [AppReview] {
+        find(in: root, protection: .current, shared: shared)
     }
 
-    static func find(in root: Node, protection: Protection) -> [AppReview] {
+    /// Scans /Applications separately unless the tree already holds it. Callers keep the result alive while using `.root`.
+    public static func sharedApplications(for root: Node) -> ScanResult? {
+        guard root.path != "/", root.path != "/System/Volumes/Data" else { return nil }
+        return try? Scanner.scan(path: "/Applications")
+    }
+
+    static func find(in root: Node, protection: Protection, shared: Node? = nil) -> [AppReview] {
         func scanned(_ path: String) -> Node? {
             let base = root.path == "/" ? "/" : root.path + "/"
             if path == root.path { return root }
@@ -21,10 +27,15 @@ public struct AppReview: Sendable, Identifiable {
             }
         }
         let home = protection.home
-        guard let applications = scanned(home + "/Applications") else { return [] }
+        let sharedFolder = scanned("/Applications") ?? scanned("/System/Volumes/Data/Applications") ?? shared
         let library = scanned(home + "/Library")
         let locations = ["Application Support", "Caches", "Preferences", "Containers", "Saved Application State", "Logs"]
-        let apps = applications.children.filter { $0.kind == .directory && $0.name.lowercased().hasSuffix(".app") }
+        func bundles(in folder: Node?) -> [Node] {
+            (folder?.children ?? []).filter { $0.kind == .directory && $0.name.lowercased().hasSuffix(".app") }
+        }
+        let apps = bundles(in: scanned(home + "/Applications")) + bundles(in: sharedFolder).filter {
+            !(identifier(of: $0)?.lowercased().hasPrefix("com.apple.") ?? false)
+        }
         var identifiers = [ObjectIdentifier: String]()
         var claims = [String: Set<ObjectIdentifier>]()
         for app in apps {

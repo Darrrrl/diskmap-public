@@ -14,7 +14,8 @@ import Testing
             "device-support": "Library/Developer/Xcode/iOS DeviceSupport/17",
             "simulators": "Library/Developer/CoreSimulator/Devices/" + uuid,
             "caches": "Library/Caches/demo",
-            "docker": "Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"
+            "docker": "Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw",
+            "ai-models": ".cache/huggingface/hub/models--org--model"
         ]
         for (key, path) in examples {
             tree.file(key == "docker" ? path : path + "/debug", 123)
@@ -41,6 +42,21 @@ import Testing
             #expect(group.items.map(\.path) == expected)
             #expect(group.items.allSatisfy { $0.protectedReason == nil })
         }
+    }
+
+    @Test func aiModels() {
+        let home = "/Users/demo"
+        let tree = Tree(home)
+        tree.file(".lmstudio/models/org/model-GGUF/model.gguf", 10)
+        tree.file(".cache/lm-studio/models/org/older/model.gguf", 10)
+        tree.file(".ollama/models/blobs/sha256-1", 10)
+        tree.file("Projects/comfy/models/checkpoints/own.safetensors", 200 << 20)
+        tree.file("Projects/tiny.gguf", 1024)
+        tree.file(".cache/huggingface/hub/datasets--org--data/file", 10)
+        let group = Junk.find(in: tree.done(), protection: Protection(home: home)).first { $0.id == "ai-models" }
+        #expect(Set(group?.items.map(\.path) ?? []) == [home + "/.lmstudio/models/org/model-GGUF", home + "/.cache/lm-studio/models/org/older",
+                                                         home + "/.ollama/models", home + "/Projects/comfy/models/checkpoints/own.safetensors"])
+        #expect(group?.rule.allowsBulkSelection == false)
     }
 
     @Test func incompleteFolderIsLocked() throws {

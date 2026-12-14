@@ -129,7 +129,8 @@ struct CleanupView: View {
         case .projects:
             return (nil, OldProject.find(in: root))
         case .apps:
-            return (AppReview.find(in: root).map {
+            let shared = AppReview.sharedApplications(for: root)
+            return (AppReview.find(in: root, shared: shared?.root).map {
                 ReviewGroup(id: $0.app.path, title: $0.app.node.name,
                             explanation: $0.bundleID + " · Quit the app first. Support files can contain documents and settings.",
                             bulk: false, items: [$0.app] + $0.support)
