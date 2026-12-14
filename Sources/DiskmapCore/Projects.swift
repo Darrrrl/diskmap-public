@@ -51,9 +51,9 @@ public struct OldProject: Sendable, Identifiable {
                 // A workspace is one project, even when it contains multiple manifests.
                 continue
             }
-            // Of ~/Library only iCloud Drive holds the user's own projects.
+            // Of ~/Library only iCloud Drive and CloudStorage (Dropbox, OneDrive, Google Drive, Box) hold the user's own projects.
             let inLibrary = name == "Library" && folder.isUnder(["Users", nil])
-            stack += folder.children.filter { $0.kind == .directory && (!inLibrary || $0.name == "Mobile Documents") }
+            stack += folder.children.filter { $0.kind == .directory && (!inLibrary || ["Mobile Documents", "CloudStorage"].contains($0.name)) }
         }
         return results.sorted { $0.node.size > $1.node.size }
     }

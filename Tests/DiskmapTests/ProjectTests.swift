@@ -55,9 +55,17 @@ import Testing
         tree.file("go/pkg/mod/github.com/demo/lib@v1.0.0/go.mod", 1)
         tree.file("Library/Application Support/Editor/plugin/package.json", 1)
         tree.file("Library/Mobile Documents/com~apple~CloudDocs/cloud-app/Package.swift", 1)
+        tree.file("Library/CloudStorage/Dropbox/site/Package.swift", 1)
         tree.file("code/app/Cargo.toml", 1)
         let found = OldProject.find(in: tree.done(), now: Date(timeIntervalSince1970: 90 * 86400))
-        #expect(Set(found.map(\.node.name)) == ["cloud-app", "app"])
+        #expect(Set(found.map(\.node.name)) == ["cloud-app", "app", "site"])
+    }
+
+    @Test func libraryScanRootIsStillSearched() {
+        let tree = Tree("/Users/demo/Library")
+        tree.file("Application Support/Tool/Package.swift", 1)
+        let found = OldProject.find(in: tree.done(), now: Date(timeIntervalSince1970: 90 * 86400))
+        #expect(found.map(\.node.name) == ["Tool"])
     }
 
     @Test func hiddenScanRootIsStillSearched() {

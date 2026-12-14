@@ -50,7 +50,7 @@ struct CleanupView: View {
                     ContentUnavailableView(section == .apps ? "No eligible apps" : "No developer files found",
                                            systemImage: "checkmark.circle",
                                            description: Text(section == .apps
-                                               ? "Scan your home folder to match apps in ~/Applications with support files in ~/Library."
+                                               ? "Scan your home folder to match apps in ~/Applications and /Applications with support files in ~/Library."
                                                : "No cleanup rules matched this scan."))
                 } else {
                     List {

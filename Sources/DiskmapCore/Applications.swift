@@ -1,6 +1,6 @@
 import Foundation
 
-/// Only associates items present in this scan. Never searches outside the chosen root.
+/// Only associates items present in this scan. Never searches outside the chosen root, except /Applications when the scan includes the home folder.
 public struct AppReview: Sendable, Identifiable {
     public let app: JunkItem
     public let bundleID: String
@@ -13,7 +13,12 @@ public struct AppReview: Sendable, Identifiable {
 
     /// Scans /Applications separately unless the tree already holds it. Callers keep the result alive while using `.root`.
     public static func sharedApplications(for root: Node) -> ScanResult? {
-        guard root.path != "/", root.path != "/System/Volumes/Data" else { return nil }
+        sharedApplications(for: root, home: Protection.current.home)
+    }
+
+    static func sharedApplications(for root: Node, home: String) -> ScanResult? {
+        guard root.path != "/", root.path != "/System/Volumes/Data",
+              home == root.path || home.hasPrefix(root.path + "/") else { return nil }
         return try? Scanner.scan(path: "/Applications")
     }
 
@@ -66,7 +71,7 @@ public struct AppReview: Sendable, Identifiable {
             matches[owner, default: []].append(JunkItem(node: entry, protection: protection,
                 match: exact ? "High confidence · exact bundle ID" : "Uncertain · name only"))
         }
-        return apps.compactMap { app in
+        return apps.sorted { $0.size > $1.size }.compactMap { app in
             guard let identifier = identifiers[app.id] else { return nil }
             return AppReview(app: JunkItem(node: app, protection: protection, application: true, match: "Application"),
                              bundleID: identifier, support: (matches[app.id] ?? []).sorted { $0.node.size > $1.node.size })

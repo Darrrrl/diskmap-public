@@ -34,8 +34,8 @@ public enum ReviewExport {
             try Task.checkCancellation()
             for node in parent.children where node.size > 0 {
                 if node.kind == .directory {
-                    let deepest = node.children.first { $0.kind == .directory }?.size ?? 0
-                    if Double(deepest) < Double(node.size) * passThroughShare { insert(node, into: &folders) }
+                    let largestChild = node.children.first { $0.kind == .directory }?.size ?? 0
+                    if Double(largestChild) < Double(node.size) * passThroughShare { insert(node, into: &folders) }
                     stack.append(node)
                 } else if node.kind == .file { insert(node, into: &files) }
             }

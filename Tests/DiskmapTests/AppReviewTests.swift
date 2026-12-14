@@ -37,6 +37,12 @@ import Testing
         #expect(AppReview.find(in: result.root.child(named: "Applications")!, protection: protection).allSatisfy { $0.support.isEmpty })
     }
 
+    @Test func sharedApplicationsNeedAHomeScan() {
+        #expect(AppReview.sharedApplications(for: Tree("/Volumes/Backup").root, home: "/Users/demo") == nil)
+        #expect(AppReview.sharedApplications(for: Tree("/").root, home: "/Users/demo") == nil)
+        #expect(AppReview.sharedApplications(for: Tree("/System/Volumes/Data").root, home: "/Users/demo") == nil)
+    }
+
     @Test func sharedApplicationsAreReviewOnly() throws {
         let fx = try Fixture()
         try app("Edit", "org.demo.edit", in: fx)
