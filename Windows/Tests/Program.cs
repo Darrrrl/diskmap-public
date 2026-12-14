@@ -22,7 +22,12 @@ try
     }
     Fixture("web/package.json"); Fixture("web/node_modules/file");
     Fixture("rust/Cargo.toml"); Fixture("rust/target/debug/result");
-    Fixture("dotnet/Test.csproj"); Fixture("dotnet/obj/result");
+    Fixture("dotnet/Test.CSPROJ"); Fixture("dotnet/obj/result");
+    Fixture("rust/.git/config"); Fixture("sln/App.sln");
+    Fixture("unity/Assets/scene"); Fixture("unity/ProjectSettings/settings"); Fixture("unity/Library/cache");
+    Fixture("unreal/Game.uproject"); Fixture("unreal/Intermediate/result"); Fixture("unreal/Binaries/plugin.dll");
+    Fixture("gradle/build.gradle.kts"); Fixture("gradle/build/result");
+    Fixture("wrong/Library/file"); Fixture("wrong/build/file"); Fixture("wrong/Intermediate/file");
     Fixture("py/__pycache__/file.pyc");
     Fixture("AppData/Local/npm-cache/_cacache/file");
     Fixture("wrong/node_modules/file"); Fixture("wrong/target/debug/result");
@@ -35,7 +40,7 @@ try
     if (!OperatingSystem.IsWindows()) Directory.CreateSymbolicLink(Path.Combine(home, "loop"), home);
     var scan = new Scan();
     var root = scan.Run(home, default);
-    Check(root.Bytes > 0 && root.Logical == 17 * 4096, "size totals and long paths");
+    Check(root.Bytes > 0 && root.Logical == 30 * 4096, "size totals and long paths");
     Check(root.Child("loop") == null, "links excluded");
     Check(NativeSize.Skip(FileAttributes.ReparsePoint) && NativeSize.Skip(FileAttributes.Offline) &&
         NativeSize.Skip((FileAttributes)0x400000), "junction and cloud flags");
@@ -44,8 +49,13 @@ try
           !Review.Below(Path.Combine(home, "node_modules"), home), "protected locations");
     var findings = Review.Find(root, home, [new("Edit", "1"), new("Edit Pro", "2"), new("Shared", "3"), new("Shared", "4")],
         DateTime.UtcNow.AddDays(100), default);
-    Check(findings.Count(x => x.CanRecycle) == 5 && !findings.Any(x => x.Item.Parent?.Name == "wrong"), "positive and negative developer rules");
-    Check(findings.Count(x => x.Kind == "Old projects") == 3, "project detection");
+    Check(findings.Count(x => x.CanRecycle) == 8 && !findings.Any(x => x.Item.Parent?.Name == "wrong") &&
+        !findings.Any(x => x.Item.Name == "Binaries"), "positive and negative developer rules");
+    Check(findings.Count(x => x.Kind == "Old projects") == 7, "project detection");
+    var outside = Review.Find(root, Path.Combine(home, "elsewhere"), [], DateTime.UtcNow.AddDays(100), default);
+    Check(outside.Count(x => x.Kind == "Developer files") == 7 &&
+        outside.Where(x => x.Kind == "Developer files").All(x => !x.CanRecycle && x.Detail.StartsWith("Review only (outside your user folder)")) &&
+        outside.Single(x => x.Item.Name == "rust").Detail.StartsWith("Git status not checked (outside your user folder)"), "outside profile explained");
     Check(findings.Count(x => x.Kind == "App support") == 2 && findings.Where(x => x.Kind == "App support").All(x => !x.CanRecycle && x.Item.Name.StartsWith("Edit")), "ambiguous apps excluded");
     var tiles = Tiles.Layout(root, new RectangleF(0, 0, 800, 400)).ToList();
     Check(Math.Abs(tiles.Sum(t => t.Bounds.Width * t.Bounds.Height) - 320000) < 1, "map coverage");

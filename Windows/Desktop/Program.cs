@@ -127,7 +127,8 @@ internal sealed class MainWindow : Form
         var token = filter.Token;
         var current = folder; var query = search.Text.Trim(); int mode = type.SelectedIndex;
         long min = new long[] { 0, 10 << 20, 100 << 20, 1 << 30 }[size.SelectedIndex];
-        var cutoff = DateTime.UtcNow.AddDays(-new[] { 0, 30, 90, 365 }[age.SelectedIndex]);
+        // "Any age" must not filter, or future-dated files and their folders vanish.
+        var cutoff = age.SelectedIndex == 0 ? DateTime.MaxValue : DateTime.UtcNow.AddDays(-new[] { 0, 30, 90, 365 }[age.SelectedIndex]);
         try
         {
             await Task.Delay(150, token);

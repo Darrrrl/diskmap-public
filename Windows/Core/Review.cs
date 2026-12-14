@@ -18,16 +18,35 @@ public static class Review
             p.Equals(".git", StringComparison.OrdinalIgnoreCase) || p.StartsWith('$') || p.EndsWith(' ') || p.EndsWith('.'));
     }
 
+    // Why a finding is review-only, shown next to greyed-out rows.
+    static string Why(Entry e, string home) =>
+        e.Incomplete ? "scan incomplete" :
+        !e.Path.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? "outside your user folder" : "protected location";
+    static bool Has(Entry dir, params string[] extensions) =>
+        dir.Children!.Any(f => !f.Directory && extensions.Contains(Path.GetExtension(f.Name), StringComparer.OrdinalIgnoreCase));
+    static bool Unity(Entry dir) => dir.Child("Assets") is { Directory: true } && dir.Child("ProjectSettings") is { Directory: true };
+    static bool Gradle(Entry dir) => dir.Children!.Any(f => !f.Directory &&
+        (f.Name.StartsWith("build.gradle", StringComparison.OrdinalIgnoreCase) || f.Name.StartsWith("settings.gradle", StringComparison.OrdinalIgnoreCase)));
+    static readonly string[] DotNet = [".csproj", ".vbproj", ".fsproj"];
+    static readonly string[] Markers = [".git", "Cargo.toml", "package.json", "go.mod", "pyproject.toml", "Package.swift"];
+    static bool Project(Entry dir) => dir.Children!.Any(c => Markers.Contains(c.Name, StringComparer.OrdinalIgnoreCase)) ||
+        Has(dir, [.. DotNet, ".sln", ".uproject"]) || Unity(dir) || Gradle(dir);
+
     public static string? Rule(Entry e, string home)
     {
         if (!e.Directory || e.Parent is not Entry p) return null;
+        if ((Is(e, "Library") || Is(e, "Temp") || Is(e, "Obj") || Is(e, "Logs")) && Unity(p))
+            return "Unity cache and build output. Unity regenerates it when the project opens, which can take a while.";
+        if ((Is(e, "Intermediate") || Is(e, "DerivedDataCache") || (Is(e, "Binaries") && p.Child("Source") is { Directory: true })) && Has(p, ".uproject"))
+            return "Unreal build output and caches. Unreal rebuilds them when the project opens.";
+        if ((Is(e, "build") || Is(e, ".gradle")) && Gradle(p))
+            return "Gradle build output. Gradle rebuilds it, and its clean task removes the same folder.";
         if (Is(e, "node_modules") && p.Child("package.json") is { Directory: false })
             return "JavaScript dependencies. Reinstall with your project's package manager.";
         if (Is(e, "target") && p.Child("Cargo.toml") is { Directory: false } &&
             (e.Child("CACHEDIR.TAG") != null || e.Child("debug") != null || e.Child("release") != null))
             return "Rust build output. Cargo rebuilds it.";
-        if ((Is(e, "bin") || Is(e, "obj")) && p.Children!.Any(f => !f.Directory &&
-            new[] { ".csproj", ".vbproj", ".fsproj" }.Contains(Path.GetExtension(f.Name), StringComparer.OrdinalIgnoreCase)))
+        if ((Is(e, "bin") || Is(e, "obj")) && Has(p, DotNet))
             return ".NET build output. Rebuild the project to regenerate it.";
         if (Is(e, "__pycache__") && e.Children!.All(c => !c.Directory && c.Name.EndsWith(".pyc")))
             return "Python bytecode. Python regenerates it when importing modules.";
@@ -52,14 +71,14 @@ public static class Review
             var rule = Rule(e, home);
             if (rule != null)
             {
-                if (e.Bytes > 0) found.Add(new(e, "Developer files", rule, !e.Incomplete && Below(e.Path, home)));
+                var ok = !e.Incomplete && Below(e.Path, home);
+                if (e.Bytes > 0) found.Add(new(e, "Developer files", ok ? rule : $"Review only ({Why(e, home)}). {rule}", ok));
                 continue;
             }
             if (apps.TryGetValue(e.Name, out var app) && e.Parent is Entry parent &&
                 new[] { "Local", "Roaming" }.Any(n => parent.Path.Equals(Path.Combine(home, "AppData", n), StringComparison.OrdinalIgnoreCase)))
                 found.Add(new(e, "App support", "Uncertain · exact display name only · " + app.Identity, false));
-            if (!nested && e.Children!.Any(c => c.Name is ".git" or "Cargo.toml" or "package.json" or
-                "go.mod" or "pyproject.toml" or "Package.swift" || c.Name.EndsWith(".csproj")))
+            if (!nested && Project(e))
             {
                 nested = true;
                 if (e.Modified <= now.AddDays(-90))
@@ -73,9 +92,9 @@ public static class Review
     static string GitState(Entry e, string home)
     {
         if (e.Child(".git") == null) return "No Git repository at project root";
+        if (e.Incomplete || !Below(e.Path, home)) return $"Git status not checked ({Why(e, home)}) — check manually";
         const string unknown = "Git status unavailable — check manually";
-        if (!OperatingSystem.IsWindows() || e.Incomplete || !Below(e.Path, home) ||
-            e.Child(".git") is not { Directory: true } git || git.Child("config") == null ||
+        if (!OperatingSystem.IsWindows() || e.Child(".git") is not { Directory: true } git || git.Child("config") == null ||
             git.Child("commondir") != null || git.Child("config.worktree") != null) return unknown;
         string Run(params string[] args)
         {
