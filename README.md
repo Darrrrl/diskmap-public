@@ -2,9 +2,13 @@
 
 A visual map of disk usage, with cleanup review and optional local AI sharing.
 
+**Linux Mint** · [Download the .deb preview](https://github.com/Darrrrl/diskmap-public/releases/tag/linux-v0.1.0-preview) · [Installation and features](Linux/README.md)
+
+**Downloads** · [macOS 27+ Apple Silicon](https://github.com/Darrrrl/diskmap-public/releases/tag/macos-v1.0) · [Windows 11 x64 preview](https://github.com/Darrrrl/diskmap-public/releases/tag/windows-v0.1.0-preview)
+
 **Windows testers** · [Build and test the Windows 11 x64 preview](Windows/README.md) · [Report a bug](https://github.com/Darrrrl/diskmap-public/issues/new?template=bug.yml)
 
-**Mac users** · Follow the macOS build steps below. The Windows preview has a separate interface and test checklist.
+The instructions below cover macOS. Linux and Windows have separate interfaces and feature sets.
 
 ## macOS 1.0
 
