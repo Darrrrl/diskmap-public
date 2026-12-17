@@ -7,3 +7,5 @@ dist/
 
 Windows/**/bin/
 Windows/**/obj/
+
+Linux/__pycache__/
