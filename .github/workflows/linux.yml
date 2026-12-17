@@ -13,17 +13,20 @@ jobs:
         ubuntu: ['22.04', '24.04']
     container: ubuntu:${{ matrix.ubuntu }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Install package and exercise the desktop app
+      - uses: actions/checkout@v5
+      - name: Build and install package
         run: |
           export DEBIAN_FRONTEND=noninteractive
-          apt-get update
+          apt-get -o Acquire::Retries=2 update
           Linux/build.sh
-          apt-get install -y ./Linux/build/*.deb xvfb xauth desktop-file-utils
+          apt-get install -y --no-install-recommends fonts-dejavu-core ./Linux/build/*.deb xvfb xauth desktop-file-utils
+      - name: Validate launcher and scanner
+        run: |
           desktop-file-validate /usr/share/applications/diskmap.desktop
           python3 Linux/test_scan.py
-          xvfb-run -a python3 -I Linux/smoke.py
-      - uses: actions/upload-artifact@v4
+      - name: Exercise installed GTK app
+        run: timeout 45 xvfb-run -a python3 -I Linux/smoke.py
+      - uses: actions/upload-artifact@v6
         with:
           name: diskmap-${{ matrix.ubuntu }}
           path: Linux/build/*.deb
