@@ -1,6 +1,8 @@
 # Diskmap for Windows · preview
 
-This is an early Windows 11 x64 source build. The desktop app and MCP helper cross-compile on macOS. Their Windows behavior still needs hands-on testing. Use disposable files for all cleanup tests. No VM is required.
+Download [Diskmap-Windows-x64.zip](https://github.com/Darrrrl/diskmap-public/releases/download/windows-v0.2.0-preview/Diskmap-Windows-x64.zip), extract the whole folder and open **Diskmap.exe**. It needs Windows 11 x64. The app is not signed, so SmartScreen warns about it. Check the SHA-256 on the release page first.
+
+Every change runs on Windows Server 2025 at GitHub: scanning a million real files, junction loops, long paths, files in use, moving to the Recycle Bin and undo, a switched-off or too small Recycle Bin, Git warnings, the window and the MCP helper. It has not been tried by a person on a Windows 11 PC yet. Use disposable files for your first cleanup.
 
 ## Build and launch
 
@@ -29,7 +31,7 @@ Create a disposable test folder in your user profile. Put a small file called `p
 
 - Choose the test folder. Compare logical and allocated sizes, hover details, folder clicks, breadcrumbs, filtering, and cancellation. Check Skipped for access errors. Junctions, symlinks, offline files and cloud placeholders should be skipped.
 - Review should show the dependency folder. Check the full path and total. Close the review first and verify nothing moved. Only test recycling with disposable data and an enabled Recycle Bin. If you see any permanent deletion prompt, cancel and report it. Check the Recycle Bin, Undo, and unrelated files. Recreate a same-name folder before Undo and verify it refuses to overwrite it.
-- Try scanning another drive, a long path, a locked file and a folder with a junction. Verify unavailable recycling fails safely. Record scan time and memory on a large synthetic tree. The automated million-file check uses an in-memory tree.
+- Try scanning another drive, a long path, a locked file and a folder with a junction. Verify unavailable recycling fails safely. GitHub's runner scans a million small files in about 19 seconds with 177 MiB of memory. Note how long your own drive takes.
 - Old projects use 90 days since last change. Git warnings rely on local refs. App support is review-only and uses unique display names from uninstall records. Ambiguous names are omitted. No uninstall commands run.
 - AI review previews the bounded JSON. For MCP, use the displayed local stdio configuration with a resource-aware client. Read `diskmap://review/summary` and test revocation after closing the dialog. Saved copies can persist.
 

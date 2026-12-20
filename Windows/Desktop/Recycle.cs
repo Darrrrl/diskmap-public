@@ -62,7 +62,12 @@ internal static class Recycle
         Validate(f.Item, home, false);
         SHGetKnownFolderItem(new Guid("b7534046-3ecb-4c18-be4e-64cd4cb7d6ac"), 0, 0, typeof(IShellItem).GUID, out var bin);
         var item = Shell(f.Item.Path);
-        Handler(item).RecycleItem(item, bin, 0x80, out var recycled);
+        IShellItem? recycled;
+        try { Handler(item).RecycleItem(item, bin, 0x80, out recycled); }
+        catch (COMException e)
+        {
+            throw new IOException($"Windows did not move this folder, and nothing was deleted. The Recycle Bin may be off or too small, or a file is in use. (0x{e.HResult:X8})", e);
+        }
         return new(f.Item, recycled ?? throw new IOException("No receipt returned. Check the Recycle Bin."));
     }
 

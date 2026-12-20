@@ -3,12 +3,10 @@ namespace Diskmap;
 internal static class Program
 {
     [STAThread]
-    static void Main(string[] args)
+    static void Main()
     {
         ApplicationConfiguration.Initialize();
-        var window = new MainWindow();
-        if (args.Length == 1) window.Shown += (_, _) => window.Start(args[0]);
-        Application.Run(window);
+        Application.Run(new MainWindow());
     }
 }
 
@@ -79,7 +77,6 @@ internal sealed class MainWindow : Form
     // For the smoke test.
     internal Tile[] Drawn => tiles;
     internal ListView.ListViewItemCollection Results => list.Items;
-    internal string Status => status.Text;
     internal void Search(string text) => search.Text = text;
     internal bool Working => work != null;
     internal void Stop() => work?.Cancel();

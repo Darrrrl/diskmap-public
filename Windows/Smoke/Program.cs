@@ -246,9 +246,11 @@ static class Smoke
         window.Search("NOTES");
         Check(Until(() => window.Results.Count == 0), "search narrows the list to files");
         window.Search(""); Until(() => window.Results.Count == 6);
-        window.Start(Path.GetPathRoot(Home)!); Until(() => window.Working && window.Status.StartsWith("Scanning ·"));
+        var old = window.Drawn[0].Entry;
+        window.Start(Path.GetPathRoot(Home)!); Until(() => false, 1);
+        var running = window.Working;
         window.Stop();
-        Check(Until(() => !window.Working) && window.Status == "Scan cancelled." && window.Drawn.Length == 6, "cancel stops a drive scan and keeps the old map: " + window.Status);
+        Check(Until(() => !window.Working) && running && window.Drawn.Length == 6 && window.Drawn[0].Entry == old, "cancel stops a drive scan and keeps the old map");
         Check(crash == null, "no crash " + crash);
         window.Close(); Directory.Delete(dir, true);
     }
