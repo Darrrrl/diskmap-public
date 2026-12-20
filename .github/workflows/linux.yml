@@ -28,6 +28,12 @@ jobs:
           python3 Linux/test_cleanup.py
       - name: Exercise installed GTK app
         run: timeout 90 xvfb-run -a python3 -I Linux/smoke.py shots
+      - name: Diagnose
+        if: failure()
+        run: |
+          apt-get install -y --no-install-recommends gdb >/dev/null
+          xvfb-run -a python3 -I -X faulthandler Linux/smoke.py && echo NOSHOTS-OK || echo NOSHOTS-FAIL
+          xvfb-run -a gdb -batch -ex run -ex bt --args python3 -I Linux/smoke.py shots 2>&1 | tail -45
       - uses: actions/upload-artifact@v6
         if: always()
         with:
