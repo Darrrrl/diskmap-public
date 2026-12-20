@@ -13,6 +13,10 @@ class Item:
     allocated: int = 0
     logical: int = 0
     children: list | None = None
+    modified: float = 0  # newest change here or below
+    key: tuple = ()  # device and inode, to notice swapped folders later
+    parent_key: tuple = ()
+    incomplete: bool = False
 
     @property
     def name(self):
@@ -41,6 +45,8 @@ def scan(path, stop: Event, progress=lambda count: None):
                 return False
             entries = sorted(os.listdir(fd))
             seen.add(key)
+            node.key, node.modified = key, meta.st_mtime
+            node.parent_key = stack[-1][0].key if stack else ()
             stack.append((node, fd, iter(entries)))
             fd = None
             return True
@@ -64,6 +70,8 @@ def scan(path, stop: Event, progress=lambda count: None):
                     ancestor = stack[-1][0]
                     ancestor.allocated += parent.allocated
                     ancestor.logical += parent.logical
+                    ancestor.modified = max(ancestor.modified, parent.modified)
+                    ancestor.incomplete |= parent.incomplete
                 continue
             count += 1
             if count % 1024 == 0:
@@ -73,12 +81,14 @@ def scan(path, stop: Event, progress=lambda count: None):
                 full = os.path.join(parent.path, name)
                 if meta.st_dev != device:
                     skipped += 1
+                    parent.incomplete = True
                 elif stat.S_ISDIR(meta.st_mode):
                     folder = Item(full, True, children=[])
                     if enter(folder, os.open(name, flags, dir_fd=fd)):
                         parent.children.append(folder)
                     else:
                         skipped += 1
+                        parent.incomplete = True
                 elif stat.S_ISREG(meta.st_mode):
                     if meta.st_nlink > 1:
                         key = meta.st_dev, meta.st_ino
@@ -86,21 +96,24 @@ def scan(path, stop: Event, progress=lambda count: None):
                             skipped += 1
                             continue
                         links.add(key)
-                    item = Item(full, False, meta.st_blocks * 512, meta.st_size)
+                    item = Item(full, False, meta.st_blocks * 512, meta.st_size, modified=meta.st_mtime)
                     parent.children.append(item)
                     parent.allocated += item.allocated
                     parent.logical += item.logical
+                    parent.modified = max(parent.modified, item.modified)
                 else:
                     skipped += 1
             except OSError:
                 skipped += 1
+                parent.incomplete = True
     finally:
         for _, fd, _ in stack:
             os.close(fd)
     return root, count, skipped
 
 
-def largest(root, query, limit=200):
+def largest(root, query, limit=200, kind=None, size=0, before=None):
+    """kind: "files", "folders" or None, which means files, plus folders once there is a query."""
     needle = query.casefold()
 
     def matches():
@@ -109,7 +122,9 @@ def largest(root, query, limit=200):
             for item in pending.pop().children:
                 if item.folder:
                     pending.append(item)
-                if (needle and needle in item.name.casefold()) or (not needle and not item.folder):
+                wanted = item.folder == (kind == "folders") if kind else (needle or not item.folder)
+                if wanted and needle in item.name.casefold() and item.allocated >= size and (
+                        before is None or item.modified <= before):
                     yield item
 
     return heapq.nlargest(limit, matches(), key=lambda item: item.allocated)

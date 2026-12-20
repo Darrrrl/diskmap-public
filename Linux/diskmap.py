@@ -2,6 +2,7 @@
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 import gi
@@ -9,7 +10,12 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import cleanup
 from scanner import Cancelled, largest, scan, tiles
+
+KINDS = {"Any kind": None, "Files": "files", "Folders": "folders"}
+SIZES = {"Any size": 0, "10 MiB or more": 10 << 20, "100 MiB or more": 100 << 20, "1 GiB or more": 1 << 30}
+AGES = {"Any age": None, "Unchanged for 30 days": 30, "Unchanged for 90 days": 90, "Unchanged for a year": 365}
 
 
 def size(value):
@@ -23,7 +29,9 @@ def display(text):
 class Window(Gtk.Window):
     def __init__(self):
         super().__init__(title="Diskmap")
-        self.set_default_size(1020, 650)
+        self.set_default_size(1160, 680)
+        self.home = os.path.realpath(os.path.expanduser("~"))
+        self.receipts = []
         self.set_border_width(12)
         self.stop = threading.Event()
         self.connect("destroy", self.close_app)
@@ -46,9 +54,23 @@ class Window(Gtk.Window):
         self.refresh = button("Rescan", lambda: self.start(self.root.path))
         self.up = button("Up", lambda: self.visit(self.folders[os.path.dirname(self.current.path)]))
         self.open = button("Show in Files", self.reveal)
+        self.clean = button("Clean up…", self.review)
+        self.undo = button("Undo", self.put_back)
+        self.filters = []
+        for options in (KINDS, SIZES, AGES):
+            combo = Gtk.ComboBoxText()
+            for label in options:
+                combo.append_text(label)
+            combo.set_active(0)
+            combo.connect("changed", lambda _: self.populate())
+            self.filters.append((combo, options))
         self.search = Gtk.SearchEntry(placeholder_text="Search this folder and below")
         self.search.connect("search-changed", lambda _: self.populate())
         bar.pack_end(self.search, True, True, 0)
+        row = Gtk.Box(spacing=8)
+        for combo, _ in self.filters:
+            row.pack_start(combo, False, False, 0)
+        box.pack_start(row, False, False, 0)
         self.summary = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
         box.pack_start(self.summary, False, False, 0)
         pane = Gtk.Paned()
@@ -92,10 +114,15 @@ class Window(Gtk.Window):
             self.start(dialog.get_filename())
         dialog.destroy()
 
+    def busy(self, busy):
+        self.cancel.set_sensitive(busy)
+        self.choose.set_sensitive(not busy)
+        for widget in (self.refresh, self.clean):
+            widget.set_sensitive(not busy and self.root is not None)
+        self.undo.set_sensitive(not busy and bool(self.receipts))
+
     def start(self, path):
-        self.cancel.set_sensitive(True)
-        self.choose.set_sensitive(False)
-        self.refresh.set_sensitive(False)
+        self.busy(True)
         self.stop.clear()
         self.status.set_text("Scanning…")
 
@@ -112,8 +139,6 @@ class Window(Gtk.Window):
         threading.Thread(target=worker, daemon=True).start()
 
     def finish(self, result, message):
-        self.cancel.set_sensitive(False)
-        self.choose.set_sensitive(True)
         if result:
             self.root, count, skipped = result
             self.folders = {}
@@ -125,7 +150,7 @@ class Window(Gtk.Window):
             self.visit(self.root)
             message = f"{count:,} entries · {skipped:,} skipped · Click a folder to zoom in"
         self.status.set_text(message)
-        self.refresh.set_sensitive(self.root is not None)
+        self.busy(False)
 
     def visit(self, node):
         self.current = node
@@ -141,8 +166,10 @@ class Window(Gtk.Window):
         self.rows.clear()
         self.describe(self.current)
         query = self.search.get_text().strip()
-        self.column.set_title("Matches (top 200)" if query else "Largest files (top 200)")
-        for item in largest(self.current, query):
+        kind, smallest, days = (options[combo.get_active_text()] for combo, options in self.filters)
+        self.column.set_title("Matches (top 200)" if query else f"Largest {kind or 'files'} (top 200)")
+        before = time.time() - days * cleanup.DAY if days else None
+        for item in largest(self.current, query, kind=kind, size=smallest, before=before):
             path = os.path.relpath(item.path, self.current.path)
             self.rows.append([display(path) + ("/" if item.folder else ""), size(item.allocated), item])
 
@@ -157,6 +184,119 @@ class Window(Gtk.Window):
             Gio.AppInfo.launch_default_for_uri(Path(path).as_uri(), None)
         except GLib.Error as error:
             self.status.set_text(error.message)
+
+    def review(self):
+        self.busy(True)
+        self.stop.clear()
+        self.status.set_text("Looking for build files and old projects…")
+        root = self.root
+
+        def worker():
+            found = cleanup.find(root, self.home, stop=self.stop)
+            GLib.idle_add(self.offer, found)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def offer(self, found):
+        self.busy(False)
+        if self.stop.is_set():
+            self.status.set_text("Stopped. Nothing was moved.")
+            return
+        if not found:
+            self.status.set_text("No build files, caches or old projects here.")
+            return
+        self.status.set_text("Nothing moves until you confirm the second list.")
+        chosen = self.choose_findings(found)
+        if chosen and self.confirm(chosen):
+            self.trash(chosen)
+
+    def choose_findings(self, found):
+        dialog = Gtk.Dialog(title="Clean up", transient_for=self, modal=True)
+        dialog.set_default_size(1000, 520)
+        dialog.add_buttons("Close", Gtk.ResponseType.CANCEL, "Review selection…", Gtk.ResponseType.OK)
+        dialog.set_response_sensitive(Gtk.ResponseType.OK, False)
+        rows = Gtk.ListStore(bool, bool, str, str, str, str, object)
+        for item in found:
+            rows.append([False, item.movable, item.kind, size(item.item.allocated), display(item.item.path), item.detail, item])
+        view = Gtk.TreeView(model=rows, tooltip_column=5)
+        check = Gtk.CellRendererToggle()
+
+        def toggled(_, path):
+            if rows[path][1]:
+                rows[path][0] = not rows[path][0]
+            dialog.set_response_sensitive(Gtk.ResponseType.OK, any(row[0] for row in rows))
+
+        check.connect("toggled", toggled)
+        view.append_column(Gtk.TreeViewColumn("Move", check, active=0, activatable=1, sensitive=1))
+        for index, title in ((2, "Kind"), (3, "On disk"), (4, "Folder"), (5, "What it is")):
+            column = Gtk.TreeViewColumn(title, Gtk.CellRendererText(), text=index, sensitive=1)
+            column.set_resizable(True)
+            view.append_column(column)
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        scroll.add(view)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.add(Gtk.Label(label="Grey rows are for information only. Old projects are never moved here.", xalign=0))
+        area.add(scroll)
+        dialog.show_all()
+        accepted = dialog.run() == Gtk.ResponseType.OK
+        chosen = [row[6] for row in rows if row[0] and accepted]
+        dialog.destroy()
+        return chosen
+
+    def confirm(self, chosen):
+        total = size(sum(found.item.allocated for found in chosen))
+        dialog = Gtk.Dialog(title="Move to Trash", transient_for=self, modal=True)
+        dialog.set_default_size(760, 420)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, f"Move {len(chosen)} to Trash ({total})", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        text = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.CHAR)
+        text.get_buffer().set_text("\n".join(f"{size(f.item.allocated)}    {display(f.item.path)}" for f in chosen))
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        scroll.add(text)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.add(Gtk.Label(label="These folders move to the Trash with everything in them. "
+                                 "The space is free once you empty the Trash.", xalign=0))
+        area.add(scroll)
+        dialog.show_all()
+        answer = dialog.run()
+        dialog.destroy()
+        return answer == Gtk.ResponseType.OK
+
+    def trash(self, chosen):
+        self.report(chosen, lambda found: self.receipts.append(cleanup.move(found, self.home)),
+                    lambda found: found.item.path)
+
+    def put_back(self):
+        receipts, self.receipts = self.receipts, []
+
+        def back(receipt):
+            try:
+                cleanup.restore(receipt)
+            except cleanup.Refused:
+                self.receipts.append(receipt)
+                raise
+
+        self.report(receipts, back, lambda receipt: receipt.item.path)
+
+    def report(self, items, action, path):
+        problems = []
+        for item in items:
+            try:
+                action(item)
+            except cleanup.Refused as error:
+                problems.append(f"{display(path(item))}\n{error}")
+        if problems:
+            self.alert("\n\n".join(problems[:10]))
+        self.start(self.root.path)
+
+    def alert(self, text):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
+                                   buttons=Gtk.ButtonsType.CLOSE, text="Some folders did not move")
+        dialog.format_secondary_text(text)
+        dialog.run()
+        dialog.destroy()
 
     def select(self, selection):
         model, row = selection.get_selected()

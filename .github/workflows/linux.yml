@@ -19,14 +19,17 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get -o Acquire::Retries=2 update
           Linux/build.sh
-          apt-get install -y --no-install-recommends fonts-dejavu-core ./Linux/build/*.deb xvfb xauth desktop-file-utils
+          apt-get install -y --no-install-recommends fonts-dejavu-core ./Linux/build/*.deb xvfb xauth desktop-file-utils git
       - name: Validate launcher and scanner
         run: |
           desktop-file-validate /usr/share/applications/diskmap.desktop
           python3 Linux/test_scan.py
+          python3 Linux/test_cleanup.py
       - name: Exercise installed GTK app
-        run: timeout 45 xvfb-run -a python3 -I Linux/smoke.py
+        run: timeout 90 xvfb-run -a python3 -I Linux/smoke.py shots
       - uses: actions/upload-artifact@v6
         with:
           name: diskmap-${{ matrix.ubuntu }}
-          path: Linux/build/*.deb
+          path: |
+            Linux/build/*.deb
+            shots/*.png
