@@ -215,7 +215,7 @@ static class Smoke
     {
         var dir = Project("f.js");
         Write(Path.Combine(dir, "video.mp4"), 300_000); Write(Path.Combine(dir, "src", "main.ts"), 90_000); Write(Path.Combine(dir, "docs & notes", "ä long name.txt"), 60_000);
-        ApplicationConfiguration.Initialize();
+        Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         using var window = new MainWindow();
         Exception? crash = null;
         Application.ThreadException += (_, e) => crash = e.Exception;
