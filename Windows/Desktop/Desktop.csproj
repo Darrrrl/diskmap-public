@@ -6,5 +6,6 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
+  <ItemGroup><InternalsVisibleTo Include="Smoke" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>
 </Project>

@@ -3,10 +3,12 @@ namespace Diskmap;
 internal static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainWindow());
+        var window = new MainWindow();
+        if (args.Length == 1) window.Shown += (_, _) => window.Start(args[0]);
+        Application.Run(window);
     }
 }
 
@@ -74,6 +76,15 @@ internal sealed class MainWindow : Form
         status.Text = "Choose a local folder or drive. Links and cloud placeholders are skipped.";
     }
 
+    // For the smoke test.
+    internal Tile[] Drawn => tiles;
+    internal ListView.ListViewItemCollection Results => list.Items;
+    internal string Status => status.Text;
+    internal void Search(string text) => search.Text = text;
+    internal bool Working => work != null;
+    internal void Stop() => work?.Cancel();
+    internal void ClickAt(Point point) { if (Hit(point) is Entry n) Open(n); }
+
     Entry? Hit(Point point) => tiles.FirstOrDefault(t => t.Bounds.Contains(point)).Entry;
     void Describe(Entry n)
     {
@@ -103,7 +114,7 @@ internal sealed class MainWindow : Form
         }
     }
 
-    void Open(Entry n)
+    internal void Open(Entry n)
     {
         Describe(n);
         if (!n.Directory) return;
@@ -152,7 +163,7 @@ internal sealed class MainWindow : Form
         cancel.Enabled = busy;
         if (!busy) { work?.Dispose(); work = null; }
     }
-    async void Start(string path)
+    internal async void Start(string path)
     {
         if (work != null) return;
         work = new(); Busy(true); status.Text = "Scanning " + path;
