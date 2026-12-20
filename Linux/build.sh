@@ -10,7 +10,7 @@ Package: diskmap
 Version: 0.2.0
 Architecture: all
 Maintainer: Diskmap <Darrrrl@users.noreply.github.com>
-Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, librsvg2-common
 Recommends: git
 Description: Visualize local disk usage and move rebuildable folders to the Trash
 EOF
