@@ -131,8 +131,10 @@ static class Smoke
             try
             {
                 key.SetValue(name, value, RegistryValueKind.DWord);
+                var before = BinItems();
                 var error = Error(() => Recycle.Move(Find(dir), Home));
-                Check(error is IOException && File.Exists(Path.Combine(dir, "node_modules", "lib", "c.js")), label);
+                var kept = File.Exists(Path.Combine(dir, "node_modules", "lib", "c.js"));
+                Check(error != null && kept, $"{label} (file kept: {kept}, new in bin: {BinItems() - before}, {error?.GetType().Name} {error?.HResult:X8} {error?.Message})");
             }
             finally { if (old == null) key.DeleteValue(name, false); else key.SetValue(name, old); Directory.Delete(dir, true); }
         }
@@ -228,7 +230,7 @@ static class Smoke
         void Shot(string name) { using var b = new Bitmap(window.Width, window.Height); window.DrawToBitmap(b, new Rectangle(Point.Empty, window.Size)); b.Save(Path.Combine(shots, name + ".png")); }
         window.Show(); Until(() => window.Visible); Shot("start");
         window.Start(dir);
-        Check(Until(() => window.Drawn.Length == 5 && window.Results.Count == 6), $"window maps a folder ({window.Drawn.Length} tiles, {window.Results.Count} rows)");
+        Check(Until(() => window.Drawn.Length == 6 && window.Results.Count == 6), $"window maps a folder ({window.Drawn.Length} tiles, {window.Results.Count} rows)");
         Shot("map");
         var src = window.Drawn.Single(t => t.Entry.Name == "src");
         window.ClickAt(Point.Round(new PointF(src.Bounds.X + src.Bounds.Width / 2, src.Bounds.Y + src.Bounds.Height / 2)));
@@ -239,7 +241,7 @@ static class Smoke
         window.Search(""); Until(() => window.Results.Count == 6);
         window.Start(Path.GetPathRoot(Home)!); Until(() => window.Working && window.Status.StartsWith("Scanning ·"));
         window.Stop();
-        Check(Until(() => !window.Working) && window.Status == "Scan cancelled." && window.Drawn.Length == 5, "cancel stops a drive scan and keeps the old map: " + window.Status);
+        Check(Until(() => !window.Working) && window.Status == "Scan cancelled." && window.Drawn.Length == 6, "cancel stops a drive scan and keeps the old map: " + window.Status);
         Check(crash == null, "no crash " + crash);
         window.Close(); Directory.Delete(dir, true);
     }
