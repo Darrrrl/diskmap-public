@@ -68,6 +68,12 @@ static class Smoke
     static int Main(string[] args)
     {
         if (args is ["--million", var where]) return Million(where);
+        if (args is ["--move", var folder])
+        {
+            var error = Error(() => Recycle.Move(Find(folder), Home));
+            Console.Write(error == null ? "moved" : $"refused {error.GetType().Name} {error.HResult:X8} {error.Message}");
+            return 0;
+        }
         var (package, shots) = (args[0], args[1]);
         Directory.CreateDirectory(shots);
         Group("recycle and undo", RecycleAndUndo);
@@ -131,10 +137,11 @@ static class Smoke
             try
             {
                 key.SetValue(name, value, RegistryValueKind.DWord);
+                // A new process, because the Shell reads this setting only once.
                 var before = BinItems();
-                var error = Error(() => Recycle.Move(Find(dir), Home));
+                var answer = Run(Environment.ProcessPath!, "--move", dir);
                 var kept = File.Exists(Path.Combine(dir, "node_modules", "lib", "c.js"));
-                Check(error != null && kept, $"{label} (file kept: {kept}, new in bin: {BinItems() - before}, {error?.GetType().Name} {error?.HResult:X8} {error?.Message})");
+                Check(kept && answer.StartsWith("refused"), $"{label} (file kept: {kept}, new in bin: {BinItems() - before}, {answer})");
             }
             finally { if (old == null) key.DeleteValue(name, false); else key.SetValue(name, old); Directory.Delete(dir, true); }
         }
